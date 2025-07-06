@@ -1,14 +1,30 @@
+
 import React, { useState } from 'react';
 import Header from '@/components/Header';
 import ImageUpload from '@/components/ImageUpload';
 import ImagePreview from '@/components/ImagePreview';
+import RegionSelector from '@/components/RegionSelector';
+import ProcessingOptions from '@/components/ProcessingOptions';
 import TextExtraction from '@/components/TextExtraction';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useOCR } from '@/hooks/useOCR';
 import { ThemeProvider } from '@/hooks/useTheme';
+import { Button } from '@/components/ui/button';
+import { Zap, Settings, Eye } from 'lucide-react';
 
 const IndexContent = () => {
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [selectedRegion, setSelectedRegion] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const [showRegionSelector, setShowRegionSelector] = useState(false);
+  const [showProcessingOptions, setShowProcessingOptions] = useState(false);
+  const [processingOptions, setProcessingOptions] = useState({
+    grayscale: true,
+    denoise: false,
+    threshold: true,
+    contrast: 1.2,
+    smartDetection: false
+  });
+  
   const {
     extractText,
     isProcessing,
@@ -21,12 +37,21 @@ const IndexContent = () => {
     console.log('Image selected:', file.name, file.type, file.size);
     setSelectedImage(file);
     setExtractedText('');
-    await extractText(file);
+    setSelectedRegion(null);
+    setShowRegionSelector(false);
+  };
+
+  const handleStartProcessing = async () => {
+    if (!selectedImage) return;
+    await extractText(selectedImage, processingOptions, selectedRegion);
   };
 
   const handleRemoveImage = () => {
     setSelectedImage(null);
     setExtractedText('');
+    setSelectedRegion(null);
+    setShowRegionSelector(false);
+    setShowProcessingOptions(false);
   };
 
   return (
@@ -43,11 +68,58 @@ const IndexContent = () => {
           ) : (
             <>
               <ImagePreview imageFile={selectedImage} onRemove={handleRemoveImage} />
-              <TextExtraction 
-                extractedText={extractedText} 
-                isProcessing={isProcessing} 
-                progress={progress} 
-              />
+              
+              <div className="flex flex-wrap gap-4 justify-center">
+                <Button
+                  onClick={() => setShowRegionSelector(!showRegionSelector)}
+                  variant="outline"
+                  className="flex items-center gap-2 bg-accent hover:bg-accent/90 text-white border-0 px-6 py-3 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
+                >
+                  <Eye className="w-4 h-4" />
+                  {showRegionSelector ? 'Hide' : 'Select'} Region
+                </Button>
+                
+                <Button
+                  onClick={() => setShowProcessingOptions(!showProcessingOptions)}
+                  variant="outline"
+                  className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white border-0 px-6 py-3 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
+                >
+                  <Settings className="w-4 h-4" />
+                  Processing Options
+                </Button>
+                
+                <Button
+                  onClick={handleStartProcessing}
+                  disabled={isProcessing}
+                  className="flex items-center gap-2 bg-mint-green hover:bg-mint-green/90 text-white px-8 py-3 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
+                >
+                  <Zap className="w-5 h-5" />
+                  {isProcessing ? 'Processing...' : 'Extract Text'}
+                </Button>
+              </div>
+              
+              {showRegionSelector && (
+                <RegionSelector 
+                  imageFile={selectedImage}
+                  onRegionSelect={setSelectedRegion}
+                  selectedRegion={selectedRegion}
+                />
+              )}
+              
+              {showProcessingOptions && (
+                <ProcessingOptions 
+                  options={processingOptions}
+                  onOptionsChange={setProcessingOptions}
+                />
+              )}
+              
+              {(isProcessing || extractedText) && (
+                <TextExtraction 
+                  extractedText={extractedText} 
+                  isProcessing={isProcessing} 
+                  progress={progress} 
+                />
+              )}
             </>
           )}
         </div>
