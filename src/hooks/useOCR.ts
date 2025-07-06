@@ -100,9 +100,7 @@ export const useOCR = () => {
           if (m.status === 'recognizing text') {
             setProgress(Math.round(m.progress * 100));
           }
-        },
-        tessedit_pageseg_mode: options.smartDetection ? Tesseract.PSM.AUTO : Tesseract.PSM.SINGLE_BLOCK,
-        tessedit_char_whitelist: options.smartDetection ? undefined : 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,!?;:-()[]{}"\'+/@#$%^&*=_<>/\\|`~',
+        }
       });
 
       console.log('OCR completed. Extracted text:', result.data.text);

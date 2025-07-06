@@ -1,6 +1,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Canvas as FabricCanvas, Rect } from 'fabric';
+import { Canvas as FabricCanvas, Rect, FabricImage } from 'fabric';
 import { Button } from '@/components/ui/button';
 import { Crop, RotateCcw, Zap } from 'lucide-react';
 
@@ -30,19 +30,24 @@ const RegionSelector: React.FC<RegionSelectorProps> = ({
     if (!canvasRef.current || !imageUrl) return;
 
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
       const canvas = new FabricCanvas(canvasRef.current!, {
         width: Math.min(600, img.width),
         height: Math.min(400, img.height * (Math.min(600, img.width) / img.width)),
         selection: false,
       });
 
-      // Add background image
-      canvas.setBackgroundImage(imageUrl, canvas.renderAll.bind(canvas), {
+      // Create and add background image using Fabric.js v6 API
+      const fabricImg = await FabricImage.fromURL(imageUrl);
+      fabricImg.set({
         scaleX: canvas.width! / img.width,
         scaleY: canvas.height! / img.height,
+        selectable: false,
+        evented: false,
       });
-
+      
+      canvas.add(fabricImg);
+      canvas.sendObjectToBack(fabricImg);
       setFabricCanvas(canvas);
     };
     img.src = imageUrl;
@@ -63,17 +68,18 @@ const RegionSelector: React.FC<RegionSelectorProps> = ({
     let startX = 0;
     let startY = 0;
 
-    const onMouseDown = (e: any) => {
+    const onMouseDown = async (e: any) => {
       isDrawing = true;
       const pointer = fabricCanvas.getPointer(e.e);
       startX = pointer.x;
       startY = pointer.y;
       
-      // Clear existing selection
-      fabricCanvas.clear();
-      fabricCanvas.setBackgroundImage(imageUrl, fabricCanvas.renderAll.bind(fabricCanvas), {
-        scaleX: fabricCanvas.width! / (fabricCanvas.backgroundImage as any)?.width || 1,
-        scaleY: fabricCanvas.height! / (fabricCanvas.backgroundImage as any)?.height || 1,
+      // Clear existing selection rectangles
+      const objects = fabricCanvas.getObjects();
+      objects.forEach(obj => {
+        if (obj instanceof Rect && obj !== fabricCanvas.getObjects()[0]) {
+          fabricCanvas.remove(obj);
+        }
       });
       
       selectionRect = new Rect({
@@ -135,14 +141,24 @@ const RegionSelector: React.FC<RegionSelectorProps> = ({
     fabricCanvas.on('mouse:up', onMouseUp);
   };
 
-  const clearSelection = () => {
+  const clearSelection = async () => {
     if (!fabricCanvas) return;
     
+    // Clear all objects
     fabricCanvas.clear();
-    fabricCanvas.setBackgroundImage(imageUrl, fabricCanvas.renderAll.bind(fabricCanvas), {
-      scaleX: fabricCanvas.width! / (fabricCanvas.backgroundImage as any)?.width || 1,
-      scaleY: fabricCanvas.height! / (fabricCanvas.backgroundImage as any)?.height || 1,
+    
+    // Re-add background image
+    const fabricImg = await FabricImage.fromURL(imageUrl);
+    fabricImg.set({
+      scaleX: fabricCanvas.width! / fabricImg.width!,
+      scaleY: fabricCanvas.height! / fabricImg.height!,
+      selectable: false,
+      evented: false,
     });
+    
+    fabricCanvas.add(fabricImg);
+    fabricCanvas.sendObjectToBack(fabricImg);
+    fabricCanvas.renderAll();
     
     onRegionSelect(null);
     setIsSelecting(false);
